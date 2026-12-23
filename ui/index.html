@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+
+  <!-- Blockly -->
+  <script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blockly.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/python_compressed.js"></script>
+
+  <!-- Qt WebChannel -->
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+
+  <style>
+    body { font-family: Arial; margin: 10px; }
+
+    #blocklyDiv {
+      height: 400px;
+      width: 60%;
+      border: 1px solid #ccc;
+    }
+
+    pre {
+      background: #111;
+      color: #0f0;
+      padding: 10px;
+      overflow: auto;
+    }
+
+    button {
+      padding: 8px 15px;
+      margin: 5px;
+      border: none;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>AIBO8 CodeBlocks AI (Lite)</h2>
+
+<div style="display:flex; gap:10px;">
+
+  <!-- Blockly -->
+  <div id="blocklyDiv"></div>
+
+  <!-- Right Panel -->
+  <div style="width:40%;">
+    <h3>Python Code</h3>
+    <pre id="code" style="height:180px;"></pre>
+
+    <h3>Output</h3>
+    <pre id="output" style="height:180px;"></pre>
+  </div>
+
+</div>
+
+<br>
+
+<!-- Buttons -->
+<button onclick="runCode()">▶ Run</button>
+<button onclick="saveProject()">💾 Save</button>
+<button onclick="loadProject()">📂 Load</button>
+<button onclick="clearOutput()">🧹 Clear Output</button>
+<button onclick="clearWorkspace()">🧩 Clear Blocks</button>
+
+<!-- TOOLBOX -->
+<xml id="toolbox" style="display:none">
+
+  <category name="Output" colour="160">
+    <block type="text_print"></block>
+  </category>
+
+  <category name="Text" colour="20">
+    <block type="text"></block>
+    <block type="text_join"></block>
+    <block type="text_length"></block>
+  </category>
+
+  <category name="Math" colour="230">
+    <block type="math_number"></block>
+    <block type="math_arithmetic"></block>
+  </category>
+
+  <category name="Loops" colour="120">
+    <block type="controls_repeat_ext"></block>
+    <block type="controls_whileUntil"></block>
+  </category>
+
+  <category name="Logic" colour="210">
+    <block type="controls_if"></block>
+    <block type="logic_compare"></block>
+    <block type="logic_operation"></block>
+    <block type="logic_boolean"></block>
+  </category>
+
+  <category name="Variables" colour="330" custom="VARIABLE"></category>
+
+  <category name="Lists" colour="260">
+    <block type="lists_create_with"></block>
+    <block type="lists_length"></block>
+    <block type="lists_getIndex"></block>
+    <block type="lists_setIndex"></block>
+  </category>
+
+  <category name="Functions" colour="290" custom="PROCEDURE"></category>
+
+  <!-- Custom Blocks -->
+  <category name="Advanced" colour="60">
+    <block type="dict_create"></block>
+  </category>
+
+</xml>
+
+<script>
+
+  // Init Blockly
+  var workspace = Blockly.inject('blocklyDiv', {
+    toolbox: document.getElementById('toolbox')
+  });
+
+  // Connect PyQt
+  new QWebChannel(qt.webChannelTransport, function(channel) {
+      window.pyBridge = channel.objects.pyBridge;
+  });
+
+  // RUN
+  function runCode() {
+      if (!Blockly.Python) {
+          alert("Python generator not loaded");
+          return;
+      }
+
+      const code = Blockly.Python.workspaceToCode(workspace);
+      document.getElementById("code").innerText = code;
+
+      window.pyBridge.runCode(code);
+  }
+
+  function showOutput(result) {
+      document.getElementById("output").innerText = result;
+  }
+
+  // SAVE / LOAD
+  function saveProject() {
+      const xml = Blockly.Xml.workspaceToDom(workspace);
+      const text = Blockly.Xml.domToText(xml);
+      window.pyBridge.saveProject(text);
+  }
+
+  function loadProject() {
+      window.pyBridge.loadProject();
+  }
+
+  function loadWorkspace(xmlText) {
+      const xml = Blockly.Xml.textToDom(xmlText);
+      Blockly.Xml.domToWorkspace(xml, workspace);
+  }
+
+  // CLEAR
+  function clearOutput() {
+      document.getElementById("code").innerText = "";
+      document.getElementById("output").innerText = "";
+  }
+
+  function clearWorkspace() {
+      if (confirm("Delete all blocks?")) {
+          workspace.clear();
+      }
+  }
+
+  // CUSTOM BLOCK: DICTIONARY
+  Blockly.Blocks['dict_create'] = {
+    init: function() {
+      this.appendDummyInput().appendField("create dict");
+      this.appendValueInput("KEY").appendField("key");
+      this.appendValueInput("VALUE").appendField("value");
+      this.setOutput(true);
+      this.setColour(60);
+    }
+  };
+
+  Blockly.Python['dict_create'] = function(block) {
+    var key = Blockly.Python.valueToCode(block, 'KEY', Blockly.Python.ORDER_NONE) || "''";
+    var value = Blockly.Python.valueToCode(block, 'VALUE', Blockly.Python.ORDER_NONE) || "''";
+    return [`{${key}: ${value}}`, Blockly.Python.ORDER_NONE];
+  };
+
+</script>
+
+</body>
+</html>
